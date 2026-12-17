@@ -48,6 +48,9 @@ function getMedicineSummary(order) {
 export function PharmacyPage() {
   const [orders, setOrders] = useState([]);
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState("");
@@ -58,9 +61,11 @@ export function PharmacyPage() {
 
     try {
       const response = await api.get("/pharmacy", {
-        params: { status: nextStatus || undefined }
+        params: { status: nextStatus || undefined, page, limit: 10 }
       });
       setOrders(response.data.data);
+      setTotal(response.data.meta?.total ?? response.data.data.length);
+      setTotalPages(response.data.meta?.totalPages ?? 1);
     } catch {
       setError("Data farmasi gagal dimuat.");
     } finally {
@@ -70,7 +75,7 @@ export function PharmacyPage() {
 
   useEffect(() => {
     void loadOrders();
-  }, [status]);
+  }, [status, page]);
 
   useDashboardSocketEvent("pharmacy:changed", () => loadOrders(status, false));
 
@@ -118,7 +123,7 @@ export function PharmacyPage() {
         <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <h1 className="page-title">Farmasi</h1>
-            <p className="page-description">{orders.length} order obat ditemukan</p>
+            <p className="page-description">{total} order obat ditemukan</p>
           </div>
           <div className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter status farmasi">
             {statusOptions.map((option) => {
@@ -131,7 +136,7 @@ export function PharmacyPage() {
                   variant={isActive ? "primary" : "outline"}
                   aria-pressed={isActive}
                   className="h-9 shrink-0 whitespace-nowrap px-3 text-xs"
-                  onClick={() => setStatus(option.value)}
+                  onClick={() => { setStatus(option.value); setPage(1); }}
                 >
                   {option.label}
                 </Button>
@@ -204,6 +209,15 @@ export function PharmacyPage() {
                   </MotionItem>
                 ))}
               </div>
+              {totalPages > 1 && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <p className="text-sm text-slate-500">Halaman {page} dari {totalPages}</p>
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(current - 1, 1))}>Sebelumnya</Button>
+                    <Button type="button" variant="outline" disabled={page >= totalPages || loading} onClick={() => setPage((current) => Math.min(current + 1, totalPages))}>Berikutnya</Button>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </CardContent>
